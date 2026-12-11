@@ -1,0 +1,15 @@
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+node_modules
+dist
+server/dist
+storage
+backups
+coverage
+test-results
+playwright-report
+.playwright-cli
+*.log
