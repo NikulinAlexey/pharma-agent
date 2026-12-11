@@ -1,0 +1,27 @@
+export type Role = 'OWNER' | 'ADMIN' | 'EMPLOYEE';
+export type MembershipStatus = 'PENDING' | 'ACTIVE' | 'DEACTIVATED';
+export type Company = { id: string; name: string; inn: string; deletedAt: string | null; deleteAfter: string | null };
+export type Membership = { id: string; userId: string; companyId: string; role: Role; status: MembershipStatus; fullName: string; position: string; phone: string; city: string; regionWork: string; company: Company };
+export type SessionUser = { id: string; email: string; membership: Membership };
+export type TeamMember = Omit<Membership, 'company'> & { createdAt: string; user: { email: string; emailVerifiedAt: string | null } };
+export type GroupValue = { name: string; amount: number; quantity: number; rows: number };
+export type AnalyticsData = {
+  kpi: { amount: number; quantity: number; participants: number; rows: number };
+  previous: AnalyticsData['kpi'] | null;
+  charts: { products: GroupValue[]; networks: GroupValue[]; subjects: GroupValue[]; districts: GroupValue[]; months: GroupValue[] };
+  employeeStats: EmployeeStat[];
+  recent: { id: string; date: string; month: string; agent: string; subject: string; channel: string; network: string; participant: string; product: string; quantity: number; salesAmount: number }[];
+  options: { months: string[]; subjects: string[]; channels: string[]; networks: string[]; products: string[]; employees: { id: string; fullName: string; role: Role; status: MembershipStatus }[] };
+};
+export type EmployeeStat = { id: string; fullName: string; position: string; status: MembershipStatus; amount: number; quantity: number; participants: number; rows: number; previousAmount: number; change: number | null; share: number; rank: number; trend: GroupValue[] };
+export type ImportError = { row: number; field: string; message: string; value?: string };
+export type FileAnalysis = { sheet: string; rows: number; agent: string; agents: string[]; months: { month: string; rows: number }[]; errors: ImportError[]; duplicates: { rowHash: string; rows: number[]; date: string; participant: string; quantity: number; salesAmount: number }[]; existingMonths?: string[]; sameFileId?: string; existingDuplicates?: number; totalQuantity: number; totalAmount: number; insertedRows?: number; skippedDuplicates?: number };
+export type ImportFile = { id: string; batchId: string; originalName: string; size: number; status: 'ANALYZED' | 'CONFIRMED' | 'FAILED' | 'CANCELLED'; analysis: FileAnalysis; createdAt: string; confirmedAt: string | null; ownerMembershipId: string; ownerMembership: { fullName: string }; uploaderUserId: string; uploaderName?: string };
+export type ImportBatch = { id: string; status: string; createdAt: string; files: ImportFile[] };
+export type Notice = { id: string; title: string; body: string; readAt: string | null; createdAt: string };
+export type AuditEntry = { id: string; action: string; entityType: string; entityId: string | null; actorUserId: string | null; metadata: Record<string, unknown> | null; createdAt: string };
+export type Region = { slug: string; name: string; shortName: string; enabled: boolean; salesSubjects: string[]; geocoderRegion: string; center: [number, number]; zoom: number; districts: string[] };
+export type Facility = { id: string; sourceId?: string; name: string; legalName?: string; type: 'pharmacy' | 'clinic'; district: string; lon: number; lat: number; region: string; address?: string; matchKeys?: string[] };
+export type MapRecord = { id: string; month: string; agent: string; subject: string; channel: string; product: string; network: string; participant: string; quantity: number; amount: number; address: string; inn: string; district: string; objectId: string | null; matchKey: string | null };
+export type MapData = { region: Region; districts: GeoJSON.FeatureCollection; objects: Facility[]; records: MapRecord[]; meta: unknown; outdated: boolean; report: { participants: MapParticipant[]; summary: { records: number; linkedRecords: number; ambiguous: number; unmatched: number } } };
+export type MapParticipant = { matchKey: string; name: string; address: string; district: string; rows: number; packs: number; amount: number; status: 'manual' | 'auto' | 'ambiguous' | 'unmatched'; matchedBy: string | null; facility: { id: string; name: string; address: string } | null; candidates: { id: string; sourceId: string; name: string; address: string }[] };

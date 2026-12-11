@@ -1,0 +1,226 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  EMPLOYEE
+}
+
+enum MembershipStatus {
+  PENDING
+  ACTIVE
+  DEACTIVATED
+}
+
+enum EmailTokenType {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+enum ImportStatus {
+  ANALYZED
+  CONFIRMED
+  FAILED
+  CANCELLED
+}
+
+model User {
+  id              String       @id @default(uuid())
+  email           String       @unique
+  passwordHash    String
+  emailVerifiedAt DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  membership      Membership?
+  sessions        Session[]
+  emailTokens     EmailToken[]
+  notifications   Notification[]
+}
+
+model Company {
+  id             String         @id @default(uuid())
+  name           String
+  inn            String
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  deletedAt      DateTime?
+  deleteAfter    DateTime?
+  memberships    Membership[]
+  inviteLinks    InviteLink[]
+  importBatches  ImportBatch[]
+  importFiles    ImportFile[]
+  saleRecords    SaleRecord[]
+  auditLogs      AuditLog[]
+  mapLinks       MapLink[]
+}
+
+model Membership {
+  id             String           @id @default(uuid())
+  userId         String           @unique
+  companyId      String
+  role           Role             @default(EMPLOYEE)
+  status         MembershipStatus @default(PENDING)
+  fullName       String
+  position       String
+  phone          String           @default("")
+  city           String           @default("")
+  regionWork     String           @default("")
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company        Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  saleRecords    SaleRecord[]
+  importFiles    ImportFile[]
+
+  @@index([companyId, status])
+  @@index([companyId, role])
+}
+
+model InviteLink {
+  id          String    @id @default(uuid())
+  companyId   String
+  token       String    @unique
+  createdById String
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, revokedAt])
+}
+
+model EmailToken {
+  id        String         @id @default(uuid())
+  userId    String
+  tokenHash String         @unique
+  type      EmailTokenType
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime       @default(now())
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type, usedAt])
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model Notification {
+  id        String    @id @default(uuid())
+  userId    String
+  title     String
+  body      String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  companyId   String
+  actorUserId String?
+  action      String
+  entityType  String
+  entityId    String?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, createdAt])
+}
+
+model MapLink {
+  id          String   @id @default(uuid())
+  companyId   String
+  matchKey    String
+  sourceId    String
+  comment     String   @default("")
+  createdById String
+  createdAt   DateTime @default(now())
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, matchKey])
+}
+
+model ImportBatch {
+  id             String       @id @default(uuid())
+  companyId      String
+  uploaderUserId String
+  status         ImportStatus @default(ANALYZED)
+  createdAt      DateTime     @default(now())
+  confirmedAt    DateTime?
+  company        Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  files          ImportFile[]
+
+  @@index([companyId, createdAt])
+}
+
+model ImportFile {
+  id                String       @id @default(uuid())
+  batchId           String
+  companyId         String
+  uploaderUserId    String
+  ownerMembershipId String
+  originalName      String
+  storageKey        String
+  analysisKey       String
+  sha256            String
+  size              Int
+  mime              String
+  status            ImportStatus @default(ANALYZED)
+  analysis          Json
+  createdAt         DateTime     @default(now())
+  confirmedAt       DateTime?
+  batch             ImportBatch  @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  company           Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  ownerMembership   Membership   @relation(fields: [ownerMembershipId], references: [id])
+  saleRecords       SaleRecord[]
+
+  @@index([companyId, ownerMembershipId, createdAt])
+  @@index([companyId, sha256])
+}
+
+model SaleRecord {
+  id             BigInt     @id @default(autoincrement())
+  companyId      String
+  membershipId   String
+  importFileId   String
+  date           DateTime
+  month          String
+  agent          String
+  subject        String
+  channel        String
+  network        String
+  participant    String
+  product        String
+  quantity       Int
+  salesAmount    Decimal    @db.Decimal(14, 2)
+  rowNumber      Int
+  rowHash        String
+  extra          Json?
+  createdAt      DateTime   @default(now())
+  company        Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  membership     Membership @relation(fields: [membershipId], references: [id])
+  importFile     ImportFile @relation(fields: [importFileId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, membershipId, month])
+  @@index([companyId, month])
+  @@index([membershipId, month, rowHash])
+}
